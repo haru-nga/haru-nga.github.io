@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2進数変換マスター Pro</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --card: #ffffff;
+        }
+
+        body {
+            font-family: sans-serif;
+            background: var(--bg);
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .container {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        .setup-zone,
+        .game-zone {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        input,
+        select,
+        button {
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            font-size: 1rem;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .binary-display {
+            font-size: 2.2rem;
+            font-weight: bold;
+            text-align: center;
+            color: #1e293b;
+            background: #e2e8f0;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            letter-spacing: 2px;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: #64748b;
+            font-weight: bold;
+        }
+
+        .ranking-section {
+            margin-top: 25px;
+            border-top: 2px solid #e2e8f0;
+            padding-top: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            font-size: 0.85rem;
+        }
+
+        th,
+        td {
+            border-bottom: 1px solid #eee;
+            padding: 6px;
+            text-align: left;
+        }
+
+        .diff-tag {
+            font-size: 0.8rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #eee;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>2進数変換マスター</h1>
+
+        <div id="setup" class="setup-zone">
+            <input type="text" id="nickname" placeholder="ニックネーム" maxlength="10">
+            <select id="difficulty">
+                <option value="easy">初級 (4bit / 10問)</option>
+                <option value="normal">中級 (8bit / 10問)</option>
+                <option value="hard">上級 (8bit / サドンデス💥)</option>
+            </select>
+            <button onclick="startGame()">挑戦開始！</button>
+        </div>
+
+        <div id="game" class="game-zone hidden">
+            <div class="stats">
+                <span id="stat-mode"></span>
+                <span id="stat-score">Score: 0</span>
+            </div>
+            <div class="binary-display" id="binary-question">00000000</div>
+
+            <div style="display: flex; gap: 10px;">
+                <div style="flex:1"><label style="font-size: 0.8rem; color: #667;">10進数</label><input type="number"
+                        id="ans-dec" style="width:100%; box-sizing:border-box;"></div>
+                <div style="flex:1"><label style="font-size: 0.8rem; color: #667;">16進数</label><input type="text"
+                        id="ans-hex" style="width:100%; box-sizing:border-box;" placeholder="0-F"></div>
+            </div>
+
+            <button onclick="checkAnswer()">回答</button>
+            <div id="result-msg" style="text-align: center; min-height: 1.5em; font-weight: bold;"></div>
+        </div>
+
+        <div class="ranking-section">
+            <h3 style="margin:0">🏆 ランキング (Top 3)</h3>
+            <div id="ranking-tables"></div>
+        </div>
+    </div>
+
+    <script>
+        let state = {
+            nick: "",
+            diff: "",
+            count: 0,
+            score: 0,
+            currentVal: 0
+        };
+
+        const CONFIG = {
+            easy: { name: '初級', bits: 4, mode: 'fixed' },
+            normal: { name: '中級', bits: 8, mode: 'fixed' },
+            hard: { name: '上級', bits: 8, mode: 'sudden' } // 8ビットに変更
+        };
+
+        window.onload = updateRankingDisplay;
+
+        function startGame() {
+            const nick = document.getElementById('nickname').value.trim();
+            if (!nick) return alert("ニックネームを入力してください");
+
+            state = {
+                nick: nick,
+                diff: document.getElementById('difficulty').value,
+                count: 1,
+                score: 0,
+                currentVal: 0
+            };
+
+            document.getElementById('setup').classList.add('hidden');
+            document.getElementById('game').classList.remove('hidden');
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            const cfg = CONFIG[state.diff];
+            state.currentVal = Math.floor(Math.random() * Math.pow(2, cfg.bits));
+
+            const modeText = cfg.mode === 'fixed' ? `${state.count} / 10 問目` : `サドンデス中 (${state.count}問目)`;
+            document.getElementById('stat-mode').innerText = modeText;
+            document.getElementById('stat-score').innerText = `Score: ${state.score}`;
+            document.getElementById('binary-question').innerText = state.currentVal.toString(2).padStart(cfg.bits, '0');
+
+            document.getElementById('ans-dec').value = '';
+            document.getElementById('ans-hex').value = '';
+            document.getElementById('ans-dec').focus();
+        }
+
+        function checkAnswer() {
+            const dec = document.getElementById('ans-dec').value;
+            const hex = document.getElementById('ans-hex').value.trim().toUpperCase();
+            const correctDec = state.currentVal.toString(10);
+            const correctHex = state.currentVal.toString(16).toUpperCase();
+
+            const isCorrect = (dec === correctDec && hex === correctHex);
+            const cfg = CONFIG[state.diff];
+
+            if (isCorrect) {
+                // 上級(8bit)は1問20点、初級(4bit)は10点、中級(8bit)は20点
+                const points = cfg.bits * (state.diff === 'hard' ? 2.5 : 2.5); // 難易度調整
+                state.score += (cfg.bits * 10);
+                document.getElementById('result-msg').innerHTML = `<span style="color:green">○ 正解！</span>`;
+
+                if (cfg.mode === 'fixed' && state.count >= 10) {
+                    setTimeout(() => finishGame(`クリア！最終スコア: ${state.score}`), 1000);
+                } else {
+                    state.count++;
+                    setTimeout(nextQuestion, 600);
+                }
+            } else {
+                const msg = `× 不正解！ 正解: 10進[${correctDec}] / 16進[${correctHex}]`;
+                if (cfg.mode === 'sudden') {
+                    document.getElementById('result-msg').innerHTML = `<span style="color:red">ミス！終了です</span>`;
+                    setTimeout(() => finishGame(`ゲームオーバー！\n${msg}\n最終スコア: ${state.score}`), 1500);
+                } else {
+                    document.getElementById('result-msg').innerHTML = `<span style="color:red">不正解！</span>`;
+                    if (state.count >= 10) {
+                        setTimeout(() => finishGame(`終了！ スコア: ${state.score}`), 2000);
+                    } else {
+                        state.count++;
+                        setTimeout(nextQuestion, 1500);
+                    }
+                }
+            }
+        }
+
+        function finishGame(message) {
+            alert(message);
+            saveRanking();
+            document.getElementById('game').classList.add('hidden');
+            document.getElementById('setup').classList.remove('hidden');
+            document.getElementById('result-msg').innerHTML = '';
+            updateRankingDisplay();
+        }
+
+        function saveRanking() {
+            let rankings = JSON.parse(localStorage.getItem('bin_rank_v3') || '{}');
+            if (!rankings[state.diff]) rankings[state.diff] = [];
+
+            rankings[state.diff].push({ name: state.nick, score: state.score });
+            rankings[state.diff].sort((a, b) => b.score - a.score);
+            rankings[state.diff] = rankings[state.diff].slice(0, 3);
+
+            localStorage.setItem('bin_rank_v3', JSON.stringify(rankings));
+        }
+
+        function updateRankingDisplay() {
+            const rankings = JSON.parse(localStorage.getItem('bin_rank_v3') || '{}');
+            let html = '';
+            for (const [key, cfg] of Object.entries(CONFIG)) {
+                const data = rankings[key] || [];
+                html += `<div><span class="diff-tag">${cfg.name}</span><table>`;
+                if (data.length === 0) {
+                    html += `<tr><td style="color:#999">データなし</td></tr>`;
+                } else {
+                    data.forEach((item, i) => {
+                        html += `<tr><td width="30">${i + 1}位</td><td>${item.name}</td><td align="right">${item.score} pts</td></tr>`;
+                    });
+                }
+                html += `</table></div>`;
+            }
+            document.getElementById('ranking-tables').innerHTML = html;
+        }
+    </script>
+</body>
+
+</html>
